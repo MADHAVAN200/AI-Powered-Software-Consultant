@@ -16,6 +16,16 @@ dist-ssr
 .nitro
 *.local
 
+# Python files
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
@@ -23,7 +33,7 @@ dist-ssr
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
@@ -38,9 +48,34 @@ dist-ssr
 .env.development.local
 .env.test.local
 .env.production.local
+backend/.env
+ai_service/.env
 
-# OS Files
+# OS Files / SQLite
 Thumbs.db
 db.sqlite3
 db.sqlite3-journal
+db.sqlite3-shm
+db.sqlite3-wal
 
+# Local verification output
+audit-before.json
+audit-current.json
+dependency-update.log
+test-results.log
+build-results.log
+.output/
+
+.audit-venv/
+python-audit.json
+
+clean-install.log
+native-install.log
+# Local reconciliation reports and database backups
+backups/
+reconciliation-*.json
+integrity-review.json
+production-smoke-results.log
+module-results.log
+docker-build-results.log
+docker-runtime-results.log
