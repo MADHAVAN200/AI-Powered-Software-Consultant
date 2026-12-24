@@ -1,0 +1,1 @@
+export const env: { PORT: string; NODE_ENV: string; FRONTEND_URL: string; DB_PATH: string; AI_SERVICE_URL: string; GROQ_API_KEY: string; MFA_REQUIRED_ROLES: string; INTEGRATION_ENCRYPTION_KEY: string };
