@@ -1,0 +1,31 @@
+{
+  "name": "ai-consultant-backend",
+  "version": "1.0.0",
+  "description": "Express REST API backend for AI Software Consultant — Requirements module",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "morgan": "^1.10.0",
+    "otpauth": "^9.6.0",
+    "sqlite3": "^6.0.1",
+    "uuid": "^11.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.16.5"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "qs": "^6.17.1"
+  }
+}
