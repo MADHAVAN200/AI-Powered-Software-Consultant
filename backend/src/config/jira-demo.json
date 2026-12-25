@@ -1,0 +1,5 @@
+[
+  {"key":"DEMO-1","title":"Example: define acceptance criteria","status":"To Do","type":"Story","priority":"High"},
+  {"key":"DEMO-2","title":"Example: implement project access checks","status":"In Progress","type":"Task","priority":"High"},
+  {"key":"DEMO-3","title":"Example: verify saved issue snapshots","status":"Done","type":"Task","priority":"Medium"}
+]
