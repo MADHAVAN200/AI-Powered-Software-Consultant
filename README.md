@@ -1,6 +1,6 @@
-# Aristotle — AI Software Consultant Platform
+# Aristotle | AI-Powered Software Consultant
 
-Aristotle is an **AI-powered Software Consulting & SDLC Intelligence Platform**. It functions as an always-on team of specialized AI consultants (Business Analyst, Architect, Security Auditor, DevOps Engineer, QA, DBA, API Consultant, Risk Advisor, and SRE) that continuously analyze project artifacts and keep the entire Software Development Life Cycle (SDLC) **traceable, explainable, and governable**.
+Aristotle is an AI software consultant for teams managing the software development life cycle (SDLC). Connect requirements engineering, software architecture, API design, test cases, risk analysis and project documentation in one workspace.
 
 Every module is connected end-to-end:
 
@@ -258,3 +258,7 @@ Aristotle compiles to standard production bundles that can be hosted on serverle
 - [ ] **Continuous Integration Integrations**: Direct GitHub/GitLab action integrations to audit code dynamically on every push.
 - [ ] **Cost Audit Reports**: AI cost forecasting based on Terraform config and cloud footprint logs.
 - [ ] **Multi-Project Graphs**: Dependency and risk impact checks across a portfolio of multiple repositories.
+
+## License
+
+[MIT License](LICENSE) &copy; 2026 MADHAVAN200
