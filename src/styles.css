@@ -3,13 +3,12 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Poppins", ui-monospace, monospace;
-
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -55,117 +54,292 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  --shadow-xs: 0 1px 2px oklch(0.15 0.02 260 / 0.04);
-  --shadow-sm: 0 1px 3px oklch(0.15 0.02 260 / 0.06), 0 1px 2px oklch(0.15 0.02 260 / 0.03);
-  --shadow-md: 0 4px 12px oklch(0.15 0.02 260 / 0.06), 0 2px 4px oklch(0.15 0.02 260 / 0.04);
-  --shadow-lg: 0 12px 28px oklch(0.15 0.02 260 / 0.08);
+  --shadow-xs: 0 1px 2px rgba(7, 11, 20, 0.04);
+  --shadow-sm: 0 1px 3px rgba(7, 11, 20, 0.06), 0 1px 2px rgba(7, 11, 20, 0.03);
+  --shadow-md: 0 4px 12px rgba(7, 11, 20, 0.06), 0 2px 4px rgba(7, 11, 20, 0.04);
+  --shadow-lg: 0 12px 28px rgba(7, 11, 20, 0.08);
 }
 
 :root {
   --radius: 0.625rem;
 
   /* Notion/Height-inspired warm-neutral light */
-  --background: oklch(0.995 0.002 90);
-  --foreground: oklch(0.22 0.015 260);
-  --surface: oklch(0.985 0.003 90);
-  --surface-2: oklch(0.965 0.004 90);
+  --background: rgb(254, 253, 252);
+  --foreground: rgb(23, 27, 34);
+  --surface: rgb(251, 250, 248);
+  --surface-2: rgb(244, 243, 240);
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.015 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.015 260);
+  --card: rgb(255, 255, 255);
+  --card-foreground: rgb(23, 27, 34);
+  --popover: rgb(255, 255, 255);
+  --popover-foreground: rgb(23, 27, 34);
 
   /* Deep ink primary — Height-like */
-  --primary: oklch(0.24 0.02 260);
-  --primary-foreground: oklch(0.985 0.003 90);
+  --primary: rgb(26, 32, 41);
+  --primary-foreground: rgb(251, 250, 248);
 
-  --secondary: oklch(0.955 0.005 90);
-  --secondary-foreground: oklch(0.28 0.02 260);
+  --secondary: rgb(241, 240, 236);
+  --secondary-foreground: rgb(35, 41, 51);
 
-  --muted: oklch(0.955 0.005 90);
-  --muted-foreground: oklch(0.52 0.015 260);
+  --muted: rgb(241, 240, 236);
+  --muted-foreground: rgb(100, 105, 114);
 
-  --accent: oklch(0.63 0.15 258);
-  --accent-foreground: oklch(0.99 0 0);
+  --accent: rgb(75, 136, 226);
+  --accent-foreground: rgb(252, 252, 252);
 
-  --destructive: oklch(0.6 0.19 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.65 0.14 155);
-  --success-foreground: oklch(0.99 0 0);
-  --warning: oklch(0.78 0.14 75);
-  --warning-foreground: oklch(0.22 0.03 75);
-  --info: oklch(0.68 0.11 235);
-  --info-foreground: oklch(0.99 0 0);
+  --destructive: rgb(219, 66, 65);
+  --destructive-foreground: rgb(252, 252, 252);
+  --success: rgb(51, 168, 104);
+  --success-foreground: rgb(252, 252, 252);
+  --warning: rgb(235, 169, 65);
+  --warning-foreground: rgb(35, 25, 10);
+  --info: rgb(74, 163, 210);
+  --info-foreground: rgb(252, 252, 252);
 
-  --border: oklch(0.92 0.005 90);
-  --border-strong: oklch(0.86 0.007 90);
-  --input: oklch(0.92 0.005 90);
-  --ring: oklch(0.63 0.15 258);
+  --border: rgb(230, 228, 225);
+  --border-strong: rgb(211, 209, 204);
+  --input: rgb(230, 228, 225);
+  --ring: rgb(75, 136, 226);
 
-  --sidebar: oklch(0.975 0.004 90);
-  --sidebar-foreground: oklch(0.32 0.015 260);
-  --sidebar-hover: oklch(0.945 0.006 90);
-  --sidebar-active: oklch(0.92 0.008 260);
-  --sidebar-border: oklch(0.915 0.005 90);
+  --sidebar: rgb(248, 247, 244);
+  --sidebar-foreground: rgb(46, 51, 59);
+  --sidebar-hover: rgb(238, 237, 232);
+  --sidebar-active: rgb(225, 229, 234);
+  --sidebar-border: rgb(228, 227, 223);
 
-  --chart-1: oklch(0.63 0.15 258);
-  --chart-2: oklch(0.65 0.14 155);
-  --chart-3: oklch(0.78 0.14 75);
-  --chart-4: oklch(0.62 0.18 15);
-  --chart-5: oklch(0.6 0.14 300);
+  --chart-1: rgb(75, 136, 226);
+  --chart-2: rgb(51, 168, 104);
+  --chart-3: rgb(235, 169, 65);
+  --chart-4: rgb(221, 76, 98);
+  --chart-5: rgb(142, 106, 199);
 }
 
 .dark {
-  --background: oklch(0.16 0.01 260);
-  --foreground: oklch(0.96 0.005 90);
-  --surface: oklch(0.19 0.01 260);
-  --surface-2: oklch(0.23 0.012 260);
-  --card: oklch(0.2 0.01 260);
-  --card-foreground: oklch(0.96 0.005 90);
-  --popover: oklch(0.2 0.01 260);
-  --popover-foreground: oklch(0.96 0.005 90);
-  --primary: oklch(0.96 0.005 90);
-  --primary-foreground: oklch(0.2 0.02 260);
-  --secondary: oklch(0.25 0.01 260);
-  --secondary-foreground: oklch(0.96 0.005 90);
-  --muted: oklch(0.25 0.01 260);
-  --muted-foreground: oklch(0.7 0.015 260);
-  --accent: oklch(0.68 0.14 258);
-  --accent-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --border-strong: oklch(1 0 0 / 18%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.68 0.14 258);
-  --sidebar: oklch(0.18 0.01 260);
-  --sidebar-foreground: oklch(0.9 0.005 90);
-  --sidebar-hover: oklch(0.22 0.012 260);
-  --sidebar-active: oklch(0.28 0.02 260);
-  --sidebar-border: oklch(1 0 0 / 8%);
+  color-scheme: dark;
+
+  /* Rich OLED-optimized deep black/slate theme with crisp contrast */
+  --background: rgb(10, 12, 16);
+  --foreground: rgb(243, 244, 246);
+  --surface: rgb(15, 18, 24);
+  --surface-2: rgb(22, 26, 35);
+
+  --card: rgb(17, 20, 27);
+  --card-foreground: rgb(243, 244, 246);
+  --popover: rgb(20, 24, 33);
+  --popover-foreground: rgb(243, 244, 246);
+
+  /* Primary action: crisp, elevated light button */
+  --primary: rgb(243, 244, 246);
+  --primary-foreground: rgb(13, 16, 23);
+
+  --secondary: rgb(27, 32, 42);
+  --secondary-foreground: rgb(243, 244, 246);
+
+  --muted: rgb(24, 28, 37);
+  --muted-foreground: rgb(156, 163, 175);
+
+  /* Subtle UI component highlight */
+  --accent: rgb(28, 34, 45);
+  --accent-foreground: rgb(243, 244, 246);
+
+  /* Status tokens for dark mode with high WCAG contrast */
+  --destructive: rgb(239, 68, 68);
+  --destructive-foreground: rgb(255, 255, 255);
+  --success: rgb(52, 211, 153);
+  --success-foreground: rgb(13, 16, 23);
+  --warning: rgb(251, 191, 36);
+  --warning-foreground: rgb(17, 24, 39);
+  --info: rgb(56, 189, 248);
+  --info-foreground: rgb(13, 16, 23);
+
+  /* Crisp structural borders */
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: rgb(99, 102, 241);
+
+  /* Sidebar */
+  --sidebar: rgb(12, 14, 19);
+  --sidebar-foreground: rgb(229, 231, 235);
+  --sidebar-hover: rgb(22, 26, 35);
+  --sidebar-active: rgb(31, 37, 50);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+
+  /* Charts */
+  --chart-1: rgb(129, 140, 248);
+  --chart-2: rgb(52, 211, 153);
+  --chart-3: rgb(251, 191, 36);
+  --chart-4: rgb(244, 114, 182);
+  --chart-5: rgb(56, 189, 248);
 }
+
+@import "@fontsource/poppins/300.css";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
 
 @layer base {
-  * { border-color: var(--color-border); }
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-border);
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif !important;
+  }
+  code, pre, kbd, samp, .font-mono, [class*="font-mono"] {
+    font-family: 'JetBrains Mono', ui-monospace, monospace !important;
+  }
   /* Scale entire UI to 80% — all rem-based sizing (Tailwind spacing, fonts,
      radii) shrinks proportionally on large displays. */
-  html { font-size: 12.8px; }
-  html, body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  body { background-color: var(--color-background); color: var(--color-foreground); }
-  h1, h2, h3 { letter-spacing: -0.02em; }
+  html {
+    font-size: 12.8px;
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif !important;
+  }
+  html,
+  body {
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, optgroup, select, textarea {
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif !important;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif !important;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
 
   /* Markdown prose */
-  .prose-notion h1 { @apply text-2xl font-semibold mt-6 mb-3; }
-  .prose-notion h2 { @apply text-xl font-semibold mt-6 mb-2; }
-  .prose-notion h3 { @apply text-base font-semibold mt-4 mb-2; }
-  .prose-notion p { @apply text-[15px] leading-7 my-2 text-foreground/85; }
-  .prose-notion ul { @apply list-disc pl-6 my-2 space-y-1 text-[15px] text-foreground/85; }
-  .prose-notion ol { @apply list-decimal pl-6 my-2 space-y-1 text-[15px] text-foreground/85; }
-  .prose-notion code { @apply px-1.5 py-0.5 rounded bg-muted text-[13px] font-mono; }
-  .prose-notion pre { @apply p-4 rounded-lg bg-surface-2 text-[13px] font-mono overflow-x-auto my-3 border; }
-  .prose-notion pre code { @apply bg-transparent p-0; }
-  .prose-notion blockquote { @apply border-l-2 border-border-strong pl-4 italic text-muted-foreground my-3; }
-  .prose-notion table { @apply w-full text-sm my-3 border-collapse; }
-  .prose-notion th, .prose-notion td { @apply border px-3 py-1.5 text-left; }
-  .prose-notion hr { @apply my-6 border-border; }
-  .prose-notion strong { @apply font-semibold text-foreground; }
-  .prose-notion a { @apply text-accent underline underline-offset-2; }
+  .prose-notion h1 {
+    @apply text-2xl font-semibold mt-6 mb-3;
+  }
+  .prose-notion h2 {
+    @apply text-xl font-semibold mt-6 mb-2;
+  }
+  .prose-notion h3 {
+    @apply text-base font-semibold mt-4 mb-2;
+  }
+  .prose-notion p {
+    @apply text-[15px] leading-7 my-2 text-foreground/85;
+  }
+  .prose-notion ul {
+    @apply list-disc pl-6 my-2 space-y-1 text-[15px] text-foreground/85;
+  }
+  .prose-notion ol {
+    @apply list-decimal pl-6 my-2 space-y-1 text-[15px] text-foreground/85;
+  }
+  .prose-notion code {
+    @apply px-1.5 py-0.5 rounded bg-muted text-[13px] font-mono;
+  }
+  .prose-notion pre {
+    @apply p-4 rounded-lg bg-surface-2 text-[13px] font-mono overflow-x-auto my-3 border;
+  }
+  .prose-notion pre code {
+    @apply bg-transparent p-0;
+  }
+  .prose-notion blockquote {
+    @apply border-l-2 border-border-strong pl-4 italic text-muted-foreground my-3;
+  }
+  .prose-notion table {
+    @apply w-full text-sm my-3 border-collapse;
+  }
+  .prose-notion th,
+  .prose-notion td {
+    @apply border px-3 py-1.5 text-left;
+  }
+  .prose-notion hr {
+    @apply my-6 border-border;
+  }
+  .prose-notion strong {
+    @apply font-semibold text-foreground;
+  }
+  .prose-notion a {
+    @apply text-accent underline underline-offset-2;
+  }
 }
+
+/* ==========================================================================
+   Dark Mode Elements & High-Contrast Typography
+   ========================================================================== */
+
+/* Status text badges: guarantee vibrant, WCAG-compliant contrast in dark mode */
+.dark .text-emerald-700,
+.dark .text-emerald-800 {
+  color: rgb(52, 211, 153) !important;
+}
+.dark .text-amber-700,
+.dark .text-amber-800 {
+  color: rgb(251, 191, 36) !important;
+}
+.dark .text-rose-700,
+.dark .text-rose-800,
+.dark .text-red-700,
+.dark .text-red-800 {
+  color: rgb(251, 113, 133) !important;
+}
+.dark .text-blue-700,
+.dark .text-blue-800 {
+  color: rgb(96, 165, 250) !important;
+}
+.dark .text-sky-700,
+.dark .text-sky-800 {
+  color: rgb(56, 189, 248) !important;
+}
+.dark .text-indigo-700,
+.dark .text-indigo-800 {
+  color: rgb(129, 140, 248) !important;
+}
+.dark .text-purple-700,
+.dark .text-purple-800,
+.dark .text-violet-700,
+.dark .text-violet-800 {
+  color: rgb(192, 132, 252) !important;
+}
+
+/* Gray text utilities in dark mode */
+.dark .text-gray-900 {
+  color: rgb(243, 244, 246) !important;
+}
+.dark .text-gray-800 {
+  color: rgb(229, 231, 235) !important;
+}
+.dark .text-gray-700 {
+  color: rgb(209, 213, 219) !important;
+}
+.dark .text-gray-600 {
+  color: rgb(156, 163, 175) !important;
+}
+.dark .text-gray-500,
+.dark .text-gray-400 {
+  color: rgb(156, 163, 175) !important;
+}
+.dark .bg-gray-50,
+.dark .bg-gray-100 {
+  background-color: var(--color-surface-2) !important;
+}
+.dark .border-gray-200,
+.dark .divide-gray-200 {
+  border-color: var(--color-border) !important;
+}
+
+/* Custom modern scrollbars in dark mode */
+.dark ::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
