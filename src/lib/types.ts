@@ -895,45 +895,45 @@ export type Database = {
       }
       quality_scores: {
         Row: {
-          apis: number
-          architecture: number
-          database: number
-          documentation: number
+          apis: number | null
+          architecture: number | null
+          database: number | null
+          documentation: number | null
           id: string
-          maintainability: number
+          maintainability: number | null
           project_id: string
-          requirements: number
-          security: number
-          testing: number
-          ui: number
+          requirements: number | null
+          security: number | null
+          testing: number | null
+          ui: number | null
           updated_at: string
         }
         Insert: {
-          apis?: number
-          architecture?: number
-          database?: number
-          documentation?: number
+          apis?: number | null
+          architecture?: number | null
+          database?: number | null
+          documentation?: number | null
           id?: string
-          maintainability?: number
+          maintainability?: number | null
           project_id: string
-          requirements?: number
-          security?: number
-          testing?: number
-          ui?: number
+          requirements?: number | null
+          security?: number | null
+          testing?: number | null
+          ui?: number | null
           updated_at?: string
         }
         Update: {
-          apis?: number
-          architecture?: number
-          database?: number
-          documentation?: number
+          apis?: number | null
+          architecture?: number | null
+          database?: number | null
+          documentation?: number | null
           id?: string
-          maintainability?: number
+          maintainability?: number | null
           project_id?: string
-          requirements?: number
-          security?: number
-          testing?: number
-          ui?: number
+          requirements?: number | null
+          security?: number | null
+          testing?: number | null
+          ui?: number | null
           updated_at?: string
         }
         Relationships: [

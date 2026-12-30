@@ -9,41 +9,58 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as RecoverRouteImport } from './routes/recover'
+import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as LoginIndexRouteImport } from './routes/login.index'
 import { Route as LoginRoleRouteImport } from './routes/login.$role'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
-import { Route as AuthenticatedModulesUiuxRouteImport } from './routes/_authenticated/modules/uiux'
-import { Route as AuthenticatedModulesTestsRouteImport } from './routes/_authenticated/modules/tests'
-import { Route as AuthenticatedModulesTeamRouteImport } from './routes/_authenticated/modules/team'
-import { Route as AuthenticatedModulesSecurityRouteImport } from './routes/_authenticated/modules/security'
-import { Route as AuthenticatedModulesRisksRouteImport } from './routes/_authenticated/modules/risks'
-import { Route as AuthenticatedModulesRequirementsRouteImport } from './routes/_authenticated/modules/requirements'
-import { Route as AuthenticatedModulesRepositoryRouteImport } from './routes/_authenticated/modules/repository'
-import { Route as AuthenticatedModulesQualityRouteImport } from './routes/_authenticated/modules/quality'
-import { Route as AuthenticatedModulesKnowledgeRouteImport } from './routes/_authenticated/modules/knowledge'
-import { Route as AuthenticatedModulesDocumentationRouteImport } from './routes/_authenticated/modules/documentation'
-import { Route as AuthenticatedModulesDatabaseRouteImport } from './routes/_authenticated/modules/database'
-import { Route as AuthenticatedModulesAssistantRouteImport } from './routes/_authenticated/modules/assistant'
-import { Route as AuthenticatedModulesArchitectureRouteImport } from './routes/_authenticated/modules/architecture'
 import { Route as AuthenticatedModulesApiRouteImport } from './routes/_authenticated/modules/api'
+import { Route as AuthenticatedModulesArchitectureRouteImport } from './routes/_authenticated/modules/architecture'
+import { Route as AuthenticatedModulesAssistantRouteImport } from './routes/_authenticated/modules/assistant'
+import { Route as AuthenticatedModulesDatabaseRouteImport } from './routes/_authenticated/modules/database'
+import { Route as AuthenticatedModulesDocumentationRouteImport } from './routes/_authenticated/modules/documentation'
+import { Route as AuthenticatedModulesKnowledgeRouteImport } from './routes/_authenticated/modules/knowledge'
+import { Route as AuthenticatedModulesQualityRouteImport } from './routes/_authenticated/modules/quality'
+import { Route as AuthenticatedModulesRepositoryRouteImport } from './routes/_authenticated/modules/repository'
+import { Route as AuthenticatedModulesRequirementsRouteImport } from './routes/_authenticated/modules/requirements'
+import { Route as AuthenticatedModulesRisksRouteImport } from './routes/_authenticated/modules/risks'
+import { Route as AuthenticatedModulesSecurityRouteImport } from './routes/_authenticated/modules/security'
+import { Route as AuthenticatedModulesTeamRouteImport } from './routes/_authenticated/modules/team'
+import { Route as AuthenticatedModulesTestsRouteImport } from './routes/_authenticated/modules/tests'
+import { Route as AuthenticatedModulesUiuxRouteImport } from './routes/_authenticated/modules/uiux'
+import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_authenticated/projects/$projectId'
 
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
+} as any)
+const RecoverRoute = RecoverRouteImport.update({
+  id: '/recover',
+  path: '/recover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/login/',
@@ -55,81 +72,15 @@ const LoginRoleRoute = LoginRoleRouteImport.update({
   path: '/login/$role',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AuthenticatedModulesApiRoute = AuthenticatedModulesApiRouteImport.update({
+  id: '/modules/api',
+  path: '/modules/api',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedProjectsProjectIdRoute =
-  AuthenticatedProjectsProjectIdRouteImport.update({
-    id: '/projects/$projectId',
-    path: '/projects/$projectId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesUiuxRoute =
-  AuthenticatedModulesUiuxRouteImport.update({
-    id: '/modules/uiux',
-    path: '/modules/uiux',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesTestsRoute =
-  AuthenticatedModulesTestsRouteImport.update({
-    id: '/modules/tests',
-    path: '/modules/tests',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesTeamRoute =
-  AuthenticatedModulesTeamRouteImport.update({
-    id: '/modules/team',
-    path: '/modules/team',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesSecurityRoute =
-  AuthenticatedModulesSecurityRouteImport.update({
-    id: '/modules/security',
-    path: '/modules/security',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesRisksRoute =
-  AuthenticatedModulesRisksRouteImport.update({
-    id: '/modules/risks',
-    path: '/modules/risks',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesRequirementsRoute =
-  AuthenticatedModulesRequirementsRouteImport.update({
-    id: '/modules/requirements',
-    path: '/modules/requirements',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesRepositoryRoute =
-  AuthenticatedModulesRepositoryRouteImport.update({
-    id: '/modules/repository',
-    path: '/modules/repository',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesQualityRoute =
-  AuthenticatedModulesQualityRouteImport.update({
-    id: '/modules/quality',
-    path: '/modules/quality',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesKnowledgeRoute =
-  AuthenticatedModulesKnowledgeRouteImport.update({
-    id: '/modules/knowledge',
-    path: '/modules/knowledge',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesDocumentationRoute =
-  AuthenticatedModulesDocumentationRouteImport.update({
-    id: '/modules/documentation',
-    path: '/modules/documentation',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedModulesDatabaseRoute =
-  AuthenticatedModulesDatabaseRouteImport.update({
-    id: '/modules/database',
-    path: '/modules/database',
+const AuthenticatedModulesArchitectureRoute =
+  AuthenticatedModulesArchitectureRouteImport.update({
+    id: '/modules/architecture',
+    path: '/modules/architecture',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedModulesAssistantRoute =
@@ -138,21 +89,84 @@ const AuthenticatedModulesAssistantRoute =
     path: '/modules/assistant',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedModulesArchitectureRoute =
-  AuthenticatedModulesArchitectureRouteImport.update({
-    id: '/modules/architecture',
-    path: '/modules/architecture',
+const AuthenticatedModulesDatabaseRoute =
+  AuthenticatedModulesDatabaseRouteImport.update({
+    id: '/modules/database',
+    path: '/modules/database',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedModulesApiRoute = AuthenticatedModulesApiRouteImport.update({
-  id: '/modules/api',
-  path: '/modules/api',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
+const AuthenticatedModulesDocumentationRoute =
+  AuthenticatedModulesDocumentationRouteImport.update({
+    id: '/modules/documentation',
+    path: '/modules/documentation',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesKnowledgeRoute =
+  AuthenticatedModulesKnowledgeRouteImport.update({
+    id: '/modules/knowledge',
+    path: '/modules/knowledge',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesQualityRoute =
+  AuthenticatedModulesQualityRouteImport.update({
+    id: '/modules/quality',
+    path: '/modules/quality',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesRepositoryRoute =
+  AuthenticatedModulesRepositoryRouteImport.update({
+    id: '/modules/repository',
+    path: '/modules/repository',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesRequirementsRoute =
+  AuthenticatedModulesRequirementsRouteImport.update({
+    id: '/modules/requirements',
+    path: '/modules/requirements',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesRisksRoute =
+  AuthenticatedModulesRisksRouteImport.update({
+    id: '/modules/risks',
+    path: '/modules/risks',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesSecurityRoute =
+  AuthenticatedModulesSecurityRouteImport.update({
+    id: '/modules/security',
+    path: '/modules/security',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesTeamRoute =
+  AuthenticatedModulesTeamRouteImport.update({
+    id: '/modules/team',
+    path: '/modules/team',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesTestsRoute =
+  AuthenticatedModulesTestsRouteImport.update({
+    id: '/modules/tests',
+    path: '/modules/tests',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedModulesUiuxRoute =
+  AuthenticatedModulesUiuxRouteImport.update({
+    id: '/modules/uiux',
+    path: '/modules/uiux',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdRoute =
+  AuthenticatedProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/recover': typeof RecoverRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/login/$role': typeof LoginRoleRoute
   '/login/': typeof LoginIndexRoute
@@ -175,6 +189,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/recover': typeof RecoverRoute
+  '/account': typeof AuthenticatedAccountRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/login/$role': typeof LoginRoleRoute
   '/login': typeof LoginIndexRoute
@@ -199,6 +215,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/recover': typeof RecoverRoute
+  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/login/$role': typeof LoginRoleRoute
   '/login/': typeof LoginIndexRoute
@@ -223,6 +241,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/recover'
+    | '/account'
     | '/dashboard'
     | '/login/$role'
     | '/login/'
@@ -245,6 +265,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/recover'
+    | '/account'
     | '/dashboard'
     | '/login/$role'
     | '/login'
@@ -268,6 +290,8 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/recover'
+    | '/_authenticated/account'
     | '/_authenticated/dashboard'
     | '/login/$role'
     | '/login/'
@@ -292,17 +316,18 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  RecoverRoute: typeof RecoverRoute
   LoginRoleRoute: typeof LoginRoleRoute
   LoginIndexRoute: typeof LoginIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -312,12 +337,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/recover': {
+      id: '/recover'
+      path: '/recover'
+      fullPath: '/recover'
+      preLoaderRoute: typeof RecoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/login/': {
       id: '/login/'
@@ -333,102 +379,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRoleRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/projects/$projectId': {
-      id: '/_authenticated/projects/$projectId'
-      path: '/projects/$projectId'
-      fullPath: '/projects/$projectId'
-      preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/uiux': {
-      id: '/_authenticated/modules/uiux'
-      path: '/modules/uiux'
-      fullPath: '/modules/uiux'
-      preLoaderRoute: typeof AuthenticatedModulesUiuxRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/tests': {
-      id: '/_authenticated/modules/tests'
-      path: '/modules/tests'
-      fullPath: '/modules/tests'
-      preLoaderRoute: typeof AuthenticatedModulesTestsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/team': {
-      id: '/_authenticated/modules/team'
-      path: '/modules/team'
-      fullPath: '/modules/team'
-      preLoaderRoute: typeof AuthenticatedModulesTeamRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/security': {
-      id: '/_authenticated/modules/security'
-      path: '/modules/security'
-      fullPath: '/modules/security'
-      preLoaderRoute: typeof AuthenticatedModulesSecurityRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/risks': {
-      id: '/_authenticated/modules/risks'
-      path: '/modules/risks'
-      fullPath: '/modules/risks'
-      preLoaderRoute: typeof AuthenticatedModulesRisksRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/requirements': {
-      id: '/_authenticated/modules/requirements'
-      path: '/modules/requirements'
-      fullPath: '/modules/requirements'
-      preLoaderRoute: typeof AuthenticatedModulesRequirementsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/repository': {
-      id: '/_authenticated/modules/repository'
-      path: '/modules/repository'
-      fullPath: '/modules/repository'
-      preLoaderRoute: typeof AuthenticatedModulesRepositoryRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/quality': {
-      id: '/_authenticated/modules/quality'
-      path: '/modules/quality'
-      fullPath: '/modules/quality'
-      preLoaderRoute: typeof AuthenticatedModulesQualityRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/knowledge': {
-      id: '/_authenticated/modules/knowledge'
-      path: '/modules/knowledge'
-      fullPath: '/modules/knowledge'
-      preLoaderRoute: typeof AuthenticatedModulesKnowledgeRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/documentation': {
-      id: '/_authenticated/modules/documentation'
-      path: '/modules/documentation'
-      fullPath: '/modules/documentation'
-      preLoaderRoute: typeof AuthenticatedModulesDocumentationRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/database': {
-      id: '/_authenticated/modules/database'
-      path: '/modules/database'
-      fullPath: '/modules/database'
-      preLoaderRoute: typeof AuthenticatedModulesDatabaseRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/modules/assistant': {
-      id: '/_authenticated/modules/assistant'
-      path: '/modules/assistant'
-      fullPath: '/modules/assistant'
-      preLoaderRoute: typeof AuthenticatedModulesAssistantRouteImport
+    '/_authenticated/modules/api': {
+      id: '/_authenticated/modules/api'
+      path: '/modules/api'
+      fullPath: '/modules/api'
+      preLoaderRoute: typeof AuthenticatedModulesApiRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/modules/architecture': {
@@ -438,17 +393,102 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedModulesArchitectureRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/modules/api': {
-      id: '/_authenticated/modules/api'
-      path: '/modules/api'
-      fullPath: '/modules/api'
-      preLoaderRoute: typeof AuthenticatedModulesApiRouteImport
+    '/_authenticated/modules/assistant': {
+      id: '/_authenticated/modules/assistant'
+      path: '/modules/assistant'
+      fullPath: '/modules/assistant'
+      preLoaderRoute: typeof AuthenticatedModulesAssistantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/database': {
+      id: '/_authenticated/modules/database'
+      path: '/modules/database'
+      fullPath: '/modules/database'
+      preLoaderRoute: typeof AuthenticatedModulesDatabaseRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/documentation': {
+      id: '/_authenticated/modules/documentation'
+      path: '/modules/documentation'
+      fullPath: '/modules/documentation'
+      preLoaderRoute: typeof AuthenticatedModulesDocumentationRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/knowledge': {
+      id: '/_authenticated/modules/knowledge'
+      path: '/modules/knowledge'
+      fullPath: '/modules/knowledge'
+      preLoaderRoute: typeof AuthenticatedModulesKnowledgeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/quality': {
+      id: '/_authenticated/modules/quality'
+      path: '/modules/quality'
+      fullPath: '/modules/quality'
+      preLoaderRoute: typeof AuthenticatedModulesQualityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/repository': {
+      id: '/_authenticated/modules/repository'
+      path: '/modules/repository'
+      fullPath: '/modules/repository'
+      preLoaderRoute: typeof AuthenticatedModulesRepositoryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/requirements': {
+      id: '/_authenticated/modules/requirements'
+      path: '/modules/requirements'
+      fullPath: '/modules/requirements'
+      preLoaderRoute: typeof AuthenticatedModulesRequirementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/risks': {
+      id: '/_authenticated/modules/risks'
+      path: '/modules/risks'
+      fullPath: '/modules/risks'
+      preLoaderRoute: typeof AuthenticatedModulesRisksRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/security': {
+      id: '/_authenticated/modules/security'
+      path: '/modules/security'
+      fullPath: '/modules/security'
+      preLoaderRoute: typeof AuthenticatedModulesSecurityRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/team': {
+      id: '/_authenticated/modules/team'
+      path: '/modules/team'
+      fullPath: '/modules/team'
+      preLoaderRoute: typeof AuthenticatedModulesTeamRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/tests': {
+      id: '/_authenticated/modules/tests'
+      path: '/modules/tests'
+      fullPath: '/modules/tests'
+      preLoaderRoute: typeof AuthenticatedModulesTestsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/modules/uiux': {
+      id: '/_authenticated/modules/uiux'
+      path: '/modules/uiux'
+      fullPath: '/modules/uiux'
+      preLoaderRoute: typeof AuthenticatedModulesUiuxRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/projects/$projectId': {
+      id: '/_authenticated/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedModulesApiRoute: typeof AuthenticatedModulesApiRoute
   AuthenticatedModulesArchitectureRoute: typeof AuthenticatedModulesArchitectureRoute
@@ -468,6 +508,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedModulesApiRoute: AuthenticatedModulesApiRoute,
   AuthenticatedModulesArchitectureRoute: AuthenticatedModulesArchitectureRoute,
@@ -494,6 +535,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  RecoverRoute: RecoverRoute,
   LoginRoleRoute: LoginRoleRoute,
   LoginIndexRoute: LoginIndexRoute,
 }
