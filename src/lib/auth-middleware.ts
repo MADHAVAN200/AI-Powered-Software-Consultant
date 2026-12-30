@@ -1,41 +1,19 @@
 import { createMiddleware } from '@tanstack/react-start'
-import { getRequest } from '@tanstack/react-start/server'
-import { db } from './db'
+import { sessionToken } from './session.server'
+import { db } from './db.server'
+import { backendRequest } from './backend.server'
 
 export const requireLocalAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
-    const request = getRequest();
-    if (!request?.headers) {
-      throw new Error('Unauthorized: No request headers available');
-    }
+    const token = sessionToken();
+    if (!token) throw new Error('Unauthorized: No session');
 
-    const authHeader = request.headers.get('authorization');
-    if (!authHeader) {
-      throw new Error('Unauthorized: No authorization header provided');
-    }
-
-    if (!authHeader.startsWith('Bearer ')) {
-      throw new Error('Unauthorized: Only Bearer tokens are supported');
-    }
-
-    const token = authHeader.replace('Bearer ', '');
-    if (!token) {
-      throw new Error('Unauthorized: No token provided');
-    }
-
-    const claimsResult = await db.auth.getClaims(token);
-    if (claimsResult.error || !claimsResult.data?.claims) {
-      throw new Error('Unauthorized: Invalid token');
-    }
-
-    const claims = claimsResult.data.claims;
-    if (!claims.sub) {
-      throw new Error('Unauthorized: No user ID found in token');
-    }
-
+    const user = await backendRequest('/auth/me', { headers: { Authorization: 'Bearer ' + token } });
+    if (user.mfa_required) throw new Error('MFA enrollment required');
+    const claims = { sub: user.id, role: user.role, email: user.email };
     return next({
       context: {
-        db,
+        db: db.forUser(claims.sub, claims.role),
         userId: claims.sub,
         claims: claims,
       },

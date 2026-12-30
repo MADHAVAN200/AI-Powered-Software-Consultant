@@ -1,3 +1,4 @@
+import { fetchBackend } from "./backend.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireLocalAuth } from "./auth-middleware";
@@ -142,7 +143,7 @@ export const generateDocument = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((input: unknown) =>
     z.object({
-      project_id: z.string().uuid(),
+      project_id: z.guid(),
       kind: z.enum(ARTIFACT_KINDS),
       brief: z.string().min(10).max(6000),
     }).parse(input),
@@ -158,7 +159,8 @@ export const generateDocument = createServerFn({ method: "POST" })
 
     const score = extractScore(content);
 
-    const { data: row, error } = await context.db
+    return context.db.transaction(async (s) => {
+    const { data: row, error } = await s
       .from("artifacts")
       .insert({
         project_id: data.project_id,
@@ -173,7 +175,7 @@ export const generateDocument = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
 
-    await context.db.from("activity_log").insert({
+    await s.from("activity_log").insert({
       project_id: data.project_id,
       actor_id: context.userId,
       action: "generated",
@@ -182,13 +184,14 @@ export const generateDocument = createServerFn({ method: "POST" })
     });
 
     return row;
+    });
   });
 
 // -------------- Detect missing requirements --------------
 export const analyzeRequirements = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((input: unknown) =>
-    z.object({ project_id: z.string().uuid(), requirements_md: z.string().min(20) }).parse(input),
+    z.object({ project_id: z.guid(), requirements_md: z.string().min(20) }).parse(input),
   )
   .handler(async ({ data, context }) => {
     const result = await groqJson<{
@@ -227,73 +230,53 @@ export const analyzeRequirements = createServerFn({ method: "POST" })
     return row;
   });
 
-// -------------- Project assistant chat --------------
+// Project assistant answers and prompts are persisted by the backend.
 export const projectChat = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((input: unknown) =>
-    z.object({
-      project_id: z.string().uuid(),
-      messages: z.array(z.object({
-        role: z.enum(["user", "assistant", "system"]),
-        content: z.string(),
-      })).min(1),
-    }).parse(input),
-  )
-  .handler(async ({ data, context }) => {
-    // Pull recent artifacts as lightweight context
-    const { data: arts } = await context.db
-      .from("artifacts")
-      .select("kind, title, content_md")
-      .eq("project_id", data.project_id)
-      .order("updated_at", { ascending: false })
-      .limit(6);
-
-    const ctx = (arts ?? [])
-      .map((a: any) => `### ${a.title} (${a.kind})\n${(a.content_md ?? "").slice(0, 1200)}`)
-      .join("\n\n");
-
-    const reply = await groqChat([
-      {
-        role: "system",
-        content:
-          "You are an AI Project Assistant for a software team. Answer questions about their project. " +
-          "Use the provided project artifacts as ground truth. Be concise, technical, and actionable. " +
-          "If information is missing, say so explicitly.\n\n---\nPROJECT CONTEXT:\n" + (ctx || "(no artifacts yet)"),
-      },
-      ...data.messages,
-    ], { temperature: 0.3, max_tokens: 1500 });
-
-    return { reply };
+  .validator((input: unknown) => z.object({
+    project_id: z.guid(),
+    messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(6000) })).min(1).max(100),
+  }).parse(input))
+  .handler(async ({ data }) => {
+    const latest = data.messages.at(-1)!;
+    if (latest.role !== 'user') throw new Error('A user question is required');
+    const result = await fetchBackend('/ai/consult', { method: 'POST', body: JSON.stringify({
+      project_id: data.project_id, module: 'assistant', prompt: latest.content,
+      history: data.messages.slice(0,-1),
+    }) });
+    return { reply: result.text };
   });
 
 // -------------- Recompute quality scores from latest artifacts --------------
 export const recomputeQualityScores = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((input: unknown) => z.object({ project_id: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ project_id: z.guid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: arts } = await context.db
+    const { data: arts, error: artifactError } = await context.db
       .from("artifacts")
       .select("kind, score")
       .eq("project_id", data.project_id);
 
+    if (artifactError) throw new Error(artifactError.message);
     const buckets: Record<string, number[]> = {
       requirements: [], architecture: [], documentation: [], security: [],
       ui: [], database: [], apis: [], testing: [], maintainability: [],
     };
     for (const a of arts ?? []) {
-      if (a.score == null) continue;
+      if (typeof a.score !== "number" || !Number.isFinite(a.score) || a.score < 0 || a.score > 100) continue;
       const k = a.kind;
       if (["srs", "brd", "prd", "user_stories"].includes(k)) buckets.requirements.push(a.score);
       else if (k === "architecture_review" || k === "architecture_doc" || k === "tech_design") { buckets.architecture.push(a.score); buckets.maintainability.push(a.score); }
-      else if (["api_docs", "architecture_doc", "database_doc", "deployment_guide", "user_manual", "tech_design"].includes(k)) buckets.documentation.push(a.score);
+
       else if (k === "security_review") buckets.security.push(a.score);
       else if (k === "uiux_review") buckets.ui.push(a.score);
       else if (k === "database_review") buckets.database.push(a.score);
       else if (k === "api_review") buckets.apis.push(a.score);
       else if (k === "test_cases") buckets.testing.push(a.score);
       else if (k === "repo_review") { buckets.maintainability.push(a.score); buckets.architecture.push(a.score); }
+      if (["api_docs", "architecture_doc", "database_doc", "deployment_guide", "user_manual", "tech_design"].includes(k)) buckets.documentation.push(a.score);
     }
-    const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+    const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null;
     const scores = {
       project_id: data.project_id,
       requirements: avg(buckets.requirements),
@@ -306,7 +289,8 @@ export const recomputeQualityScores = createServerFn({ method: "POST" })
       testing: avg(buckets.testing),
       maintainability: avg(buckets.maintainability),
     };
-    await context.db.from("quality_scores").upsert(scores, { onConflict: "project_id" });
+    const { error } = await context.db.from("quality_scores").upsert(scores, { onConflict: "project_id" });
+    if (error) throw new Error(error.message);
     return scores;
   });
 
