@@ -1,5 +1,3 @@
-// Client-side role-based access control for the demo.
-// Credentials are intentionally hardcoded on the login cards.
 
 export type RoleId =
   | "project_manager"
@@ -15,8 +13,6 @@ export type RoleDef = {
   tagline: string;
   description: string;
   accent: string; // tailwind color class for the card accent bar
-  username: string;
-  password: string;
   /** Route paths this role may access. "*" = everything under /_authenticated */
   allowed: string[] | "*";
 };
@@ -29,8 +25,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Owns delivery. Sees every module — requirements, architecture, reviews, quality scores, team and risks.",
     accent: "bg-violet-500",
-    username: "pm@aristotle.dev",
-    password: "manager123",
     allowed: "*",
   },
   {
@@ -40,8 +34,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Shapes what to build. Access to requirements, documentation, knowledge base and the assistant.",
     accent: "bg-sky-500",
-    username: "ba@aristotle.dev",
-    password: "analyst123",
     allowed: [
       "/dashboard",
       "/projects",
@@ -58,8 +50,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Builds the system. Reviews architecture, repository, database schema, API surface and technical docs.",
     accent: "bg-emerald-500",
-    username: "dev@aristotle.dev",
-    password: "developer123",
     allowed: [
       "/dashboard",
       "/projects",
@@ -78,8 +68,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Guards quality. Access to test cases, quality scores, risk analysis and security review.",
     accent: "bg-amber-500",
-    username: "qa@aristotle.dev",
-    password: "quality123",
     allowed: [
       "/dashboard",
       "/projects",
@@ -97,8 +85,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Owns the experience. Access to UI/UX review, documentation and the design assistant.",
     accent: "bg-pink-500",
-    username: "design@aristotle.dev",
-    password: "designer123",
     allowed: [
       "/dashboard",
       "/projects",
@@ -114,8 +100,6 @@ export const ROLES: RoleDef[] = [
     description:
       "Watches progress. Sees dashboard, project overview, documentation and quality score only.",
     accent: "bg-slate-500",
-    username: "client@aristotle.dev",
-    password: "client123",
     allowed: [
       "/dashboard",
       "/projects",
@@ -129,29 +113,21 @@ export const ROLES: RoleDef[] = [
 export const getRole = (id: string): RoleDef | undefined =>
   ROLES.find((r) => r.id === id);
 
-const SESSION_KEY = "aristotle.session";
-
-export type Session = { roleId: RoleId; username: string };
-
-export const getSession = (): Session | null => {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as Session) : null;
-  } catch {
-    return null;
-  }
-};
-
+export type Session = { roleId: RoleId; username: string; userId: string; expires_at: string; mfa_required?: boolean; full_name?: string };
+// Display state only. Authority and the session credential remain on the server.
+let profile: Session | null = null;
+export const getSession = () => profile;
 export const setSession = (s: Session) => {
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  profile = s;
+  if (typeof window !== 'undefined') window.localStorage.removeItem('aristotle.session');
 };
-
 export const clearSession = () => {
-  window.localStorage.removeItem(SESSION_KEY);
+  profile = null;
+  if (typeof window !== 'undefined') window.localStorage.removeItem('aristotle.session');
 };
 
 export const canAccess = (role: RoleDef, path: string): boolean => {
+  if (path === "/account") return true;
   if (role.allowed === "*") return true;
   return role.allowed.some((p) => path === p || path.startsWith(p + "/"));
 };

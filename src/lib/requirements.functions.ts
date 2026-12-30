@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireLocalAuth } from "./auth-middleware";
-import { groqChat, groqJson } from "./groq.server";
 
 const uuid = z.string().uuid();
 
@@ -21,43 +20,24 @@ const APPROVAL_STAGE = z.enum([
 ]);
 const APPROVAL_STATUS = z.enum(["pending", "approved", "rejected", "changes_requested"]);
 
+import { fetchBackend } from "./backend.server";
+async function projectFor(context: any, table: string, id: string): Promise<string> {
+  const { data, error } = await context.db.from(table).select('project_id').eq('id', id).single();
+  if (error || !data) throw new Error('Record not found or access denied');
+  return data.project_id;
+}
+
+
 // ================= Overview =================
 export const getRequirementsWorkspace = createServerFn({ method: "GET" })
   .middleware([requireLocalAuth])
-  .validator((input: unknown) => z.object({ project_id: uuid }).parse(input))
+  .validator((input: unknown) => z.object({ project_id: z.guid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const pid = data.project_id;
-    const [
-      overview, stakeholders, requirements, stories, ac, nfr, analysis, versions, approvals, comments,
-    ] = await Promise.all([
-      s.from("project_overview").select("*").eq("project_id", pid).maybeSingle(),
-      s.from("stakeholders").select("*").eq("project_id", pid).order("created_at"),
-      s.from("requirements").select("*").eq("project_id", pid).order("code"),
-      s.from("user_stories").select("*").eq("project_id", pid).order("code"),
-      s.from("acceptance_criteria").select("*").eq("project_id", pid).order("created_at"),
-      s.from("non_functional_requirements").select("*").eq("project_id", pid).order("category"),
-      s.from("ai_analyses").select("*").eq("project_id", pid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      s.from("requirement_versions").select("*").eq("project_id", pid).order("created_at", { ascending: false }).limit(50),
-      s.from("approvals").select("*").eq("project_id", pid).order("created_at", { ascending: false }),
-      s.from("requirement_comments").select("*").eq("project_id", pid).order("created_at", { ascending: false }).limit(100),
-    ]);
-    return {
-      overview: overview.data ?? null,
-      stakeholders: stakeholders.data ?? [],
-      requirements: requirements.data ?? [],
-      stories: stories.data ?? [],
-      acceptance_criteria: ac.data ?? [],
-      nfrs: nfr.data ?? [],
-      analysis: analysis.data ?? null,
-      versions: versions.data ?? [],
-      approvals: approvals.data ?? [],
-      comments: comments.data ?? [],
-    };
+    return fetchBackend(`/projects/${data.project_id}/requirements/workspace`);
   });
 
 const OverviewInput = z.object({
-  project_id: uuid,
+  project_id: z.guid(),
   client_name: z.string().max(200).optional().nullable(),
   business_domain: z.string().max(200).optional().nullable(),
   industry: z.string().max(200).optional().nullable(),
@@ -84,13 +64,11 @@ export const upsertOverview = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((input: unknown) => OverviewInput.parse(input))
   .handler(async ({ data, context }) => {
-    const { data: row, error } = await context.db
-      .from("project_overview")
-      .upsert(data, { onConflict: "project_id" })
-      .select("*")
-      .single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/overview`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 // ================= Stakeholders =================
@@ -99,7 +77,7 @@ export const upsertStakeholder = createServerFn({ method: "POST" })
   .validator((input: unknown) =>
     z.object({
       id: uuid.optional(),
-      project_id: uuid,
+      project_id: z.guid(),
       role: z.string().min(1).max(100),
       person_name: z.string().min(1).max(200),
       email: z.string().email().max(200).optional().or(z.literal("")).nullable(),
@@ -107,34 +85,34 @@ export const upsertStakeholder = createServerFn({ method: "POST" })
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const payload = { ...data, email: data.email || null };
-    const q = data.id
-      ? context.db.from("stakeholders").update(payload).eq("id", data.id).select("*").single()
-      : context.db.from("stakeholders").insert(payload).select("*").single();
-    const { data: row, error } = await q;
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/stakeholders`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteStakeholder = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("stakeholders").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "stakeholders", data.id)}/stakeholders/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= Requirements =================
+// Older imported requirements have stable prefixed IDs.
+const requirementId = z.string().regex(/^[A-Za-z0-9_-]{1,160}$/);
 const RequirementInput = z.object({
-  id: uuid.optional(),
-  project_id: uuid,
+  id: requirementId.optional(),
+  project_id: z.guid(),
   code: z.string().min(1).max(50).optional(),
   title: z.string().min(1).max(300),
   description: z.string().max(6000).optional().nullable(),
   priority: PRIORITY.optional(),
-  complexity: COMPLEXITY.optional(),
-  business_value: BIZ_VALUE.optional(),
+  complexity: COMPLEXITY.nullable().optional(),
+  business_value: BIZ_VALUE.nullable().optional(),
   status: REQ_STATUS.optional(),
   category: CATEGORY.optional(),
   module: z.string().max(200).optional().nullable(),
@@ -146,87 +124,40 @@ const RequirementInput = z.object({
   tags: z.array(z.string().max(50)).max(30).optional(),
 });
 
-async function nextRequirementCode(db: any, projectId: string): Promise<string> {
-  const { data } = await db
-    .from("requirements")
-    .select("code")
-    .eq("project_id", projectId)
-    .order("code", { ascending: false })
-    .limit(200);
-  let max = 0;
-  for (const r of data ?? []) {
-    const m = /REQ-(\d+)/i.exec(r.code ?? "");
-    if (m) max = Math.max(max, parseInt(m[1], 10));
-  }
-  return `REQ-${String(max + 1).padStart(3, "0")}`;
-}
-
 export const upsertRequirement = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => RequirementInput.parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
     if (data.id) {
-      // snapshot prior version
-      const { data: prev } = await s.from("requirements").select("*").eq("id", data.id).single();
-      if (prev) {
-        await s.from("requirement_versions").insert({
-          project_id: prev.project_id,
-          requirement_id: prev.id,
-          version: prev.version ?? 1,
-          snapshot: prev,
-          change_summary: "Auto snapshot before edit",
-          created_by: context.userId,
-        });
-      }
-      const { data: row, error } = await s.from("requirements")
-        .update({ ...data, version: (prev?.version ?? 1) + 1 })
-        .eq("id", data.id)
-        .select("*")
-        .single();
-      if (error) throw new Error(error.message);
-      return row;
+      const res = await fetchBackend(`/projects/${data.project_id}/requirements/${data.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      });
+      return res.data;
     }
-    const code = data.code || await nextRequirementCode(s, data.project_id);
-    const { data: row, error } = await s.from("requirements")
-      .insert({ ...data, code, created_by: context.userId })
-      .select("*")
-      .single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/requirements`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteRequirement = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((i: unknown) => z.object({ id: uuid }).parse(i))
+  .validator((i: unknown) => z.object({ id: requirementId }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("requirements").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "requirements", data.id)}/requirements/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= User Stories =================
-async function nextStoryCode(db: any, projectId: string): Promise<string> {
-  const { data } = await db
-    .from("user_stories")
-    .select("code")
-    .eq("project_id", projectId)
-    .order("code", { ascending: false })
-    .limit(200);
-  let max = 0;
-  for (const r of data ?? []) {
-    const m = /US-(\d+)/i.exec(r.code ?? "");
-    if (m) max = Math.max(max, parseInt(m[1], 10));
-  }
-  return `US-${String(max + 1).padStart(3, "0")}`;
-}
-
 export const upsertStory = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) =>
     z.object({
       id: uuid.optional(),
-      project_id: uuid,
+      project_id: z.guid(),
       requirement_id: uuid.optional().nullable(),
       code: z.string().max(50).optional(),
       as_role: z.string().min(1).max(200),
@@ -241,25 +172,27 @@ export const upsertStory = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const s = context.db;
     if (data.id) {
-      const { data: row, error } = await s.from("user_stories").update(data).eq("id", data.id).select("*").single();
-      if (error) throw new Error(error.message);
-      return row;
+      const res = await fetchBackend(`/projects/${data.project_id}/stories/${data.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      });
+      return res.data;
     }
-    const code = data.code || await nextStoryCode(s, data.project_id);
-    const { data: row, error } = await s.from("user_stories").insert({ ...data, code }).select("*").single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/stories`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteStory = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("user_stories").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "user_stories", data.id)}/stories/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= Acceptance Criteria =================
@@ -268,7 +201,7 @@ export const upsertAcceptance = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z.object({
       id: uuid.optional(),
-      project_id: uuid,
+      project_id: z.guid(),
       requirement_id: uuid.optional().nullable(),
       story_id: uuid.optional().nullable(),
       given_text: z.string().min(1).max(1000),
@@ -277,22 +210,20 @@ export const upsertAcceptance = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const q = data.id
-      ? s.from("acceptance_criteria").update(data).eq("id", data.id).select("*").single()
-      : s.from("acceptance_criteria").insert(data).select("*").single();
-    const { data: row, error } = await q;
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/acceptance`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteAcceptance = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("acceptance_criteria").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "acceptance_criteria", data.id)}/acceptance/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= NFRs =================
@@ -301,7 +232,7 @@ export const upsertNfr = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z.object({
       id: uuid.optional(),
-      project_id: uuid,
+      project_id: z.guid(),
       category: NFR_CATEGORY,
       metric: z.string().min(1).max(200),
       target_value: z.string().max(200).optional().nullable(),
@@ -310,22 +241,20 @@ export const upsertNfr = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const q = data.id
-      ? s.from("non_functional_requirements").update(data).eq("id", data.id).select("*").single()
-      : s.from("non_functional_requirements").insert(data).select("*").single();
-    const { data: row, error } = await q;
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/nfr`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteNfr = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("non_functional_requirements").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "non_functional_requirements", data.id)}/nfr/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= Approvals =================
@@ -334,7 +263,7 @@ export const upsertApproval = createServerFn({ method: "POST" })
   .validator((i: unknown) =>
     z.object({
       id: uuid.optional(),
-      project_id: uuid,
+      project_id: z.guid(),
       requirement_id: uuid.optional().nullable(),
       stage: APPROVAL_STAGE,
       reviewer_name: z.string().max(200).optional().nullable(),
@@ -343,22 +272,20 @@ export const upsertApproval = createServerFn({ method: "POST" })
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const q = data.id
-      ? s.from("approvals").update(data).eq("id", data.id).select("*").single()
-      : s.from("approvals").insert({ ...data, reviewer_id: context.userId }).select("*").single();
-    const { data: row, error } = await q;
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/approvals`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    return res.data;
   });
 
 export const deleteApproval = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const { error } = await context.db.from("approvals").delete().eq("id", data.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    return fetchBackend(`/projects/${await projectFor(context, "approvals", data.id)}/approvals/${data.id}`, {
+      method: "DELETE",
+    });
   });
 
 // ================= Comments =================
@@ -366,91 +293,47 @@ export const addComment = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) =>
     z.object({
-      project_id: uuid,
+      project_id: z.guid(),
       requirement_id: uuid,
       body: z.string().min(1).max(4000),
       author_name: z.string().max(200).optional().nullable(),
     }).parse(i),
   )
   .handler(async ({ data, context }) => {
-    const { data: row, error } = await context.db.from("requirement_comments")
-      .insert({ ...data, author_id: context.userId })
-      .select("*")
-      .single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/projects/${data.project_id}/requirements/${data.requirement_id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({
+        body: data.body,
+        author_name: data.author_name,
+      }),
+    });
+    return res.data;
   });
 
 // ================= AI: generate consultant summary =================
 export const aiGenerateOverview = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((i: unknown) => z.object({ project_id: uuid, brief: z.string().min(20).max(6000) }).parse(i))
+  .validator((i: unknown) => z.object({ project_id: z.guid(), brief: z.string().min(20).max(6000) }).parse(i))
   .handler(async ({ data, context }) => {
-    const result = await groqJson<{
-      client_name: string; business_domain: string; industry: string; project_type: string;
-      expected_users: string; expected_traffic: string; tech_preference: string; methodology: string;
-      timeline: string; budget: string; risk_level: string; problem_statement: string;
-      current_challenges: string; business_opportunity: string; expected_outcome: string;
-      ai_consultant_summary: string; priority: "critical"|"high"|"medium"|"low";
-    }>([
-      { role: "system", content:
-        "You are a senior AI Business Analyst and Solution Consultant. Extract project overview fields from the brief. Return STRICT JSON with all keys: client_name, business_domain, industry, project_type, expected_users, expected_traffic, tech_preference, methodology, timeline, budget, risk_level, problem_statement, current_challenges, business_opportunity, expected_outcome, ai_consultant_summary (2-4 sentence executive summary), priority (one of critical/high/medium/low). Use empty strings when unknown, never null." },
-      { role: "user", content: data.brief },
-    ], { temperature: 0.3 });
-
-    const { data: row, error } = await context.db.from("project_overview")
-      .upsert({ project_id: data.project_id, ...result }, { onConflict: "project_id" })
-      .select("*").single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/ai/generate-overview`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    // The Python service returns the generated overview fields. The Node backend upserts it into the DB and returns the overview row.
+    return res;
   });
 
 // ================= AI: generate requirements from brief =================
 export const aiGenerateRequirements = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((i: unknown) => z.object({ project_id: uuid, brief: z.string().min(20).max(6000), count: z.number().int().min(3).max(25).optional() }).parse(i))
+  .validator((i: unknown) => z.object({ project_id: z.guid(), brief: z.string().min(20).max(6000), count: z.number().int().min(3).max(25).optional() }).parse(i))
   .handler(async ({ data, context }) => {
-    const count = data.count ?? 10;
-    const result = await groqJson<{
-      requirements: Array<{
-        title: string; description: string;
-        priority: "critical"|"high"|"medium"|"low";
-        complexity: "easy"|"medium"|"hard";
-        business_value: "high"|"medium"|"low";
-        category: "functional"|"non_functional"|"business";
-        module: string; business_rule: string; inputs: string; outputs: string; validation: string;
-        ai_estimated_effort: string;
-      }>;
-    }>([
-      { role: "system", content: `You are a senior AI Business Analyst. Generate exactly ${count} well-scoped software requirements for the described project. Return STRICT JSON with a single key "requirements" — array of ${count} objects with keys: title, description, priority (critical|high|medium|low), complexity (easy|medium|hard), business_value (high|medium|low), category (functional|non_functional|business), module, business_rule, inputs, outputs, validation, ai_estimated_effort (e.g. "3 days"). Be specific and enterprise-grade.` },
-      { role: "user", content: data.brief },
-    ], { temperature: 0.4, max_tokens: 6000 });
-
-    const s = context.db;
-    const startCode = await nextRequirementCode(s, data.project_id);
-    const startNum = parseInt(startCode.replace(/\D/g, ""), 10);
-    const rows = (result.requirements ?? []).map((r, idx) => ({
-      project_id: data.project_id,
-      code: `REQ-${String(startNum + idx).padStart(3, "0")}`,
-      title: r.title,
-      description: r.description,
-      priority: r.priority,
-      complexity: r.complexity,
-      business_value: r.business_value,
-      category: r.category,
-      module: r.module,
-      business_rule: r.business_rule,
-      inputs: r.inputs,
-      outputs: r.outputs,
-      validation: r.validation,
-      ai_estimated_effort: r.ai_estimated_effort,
-      status: "draft" as const,
-      created_by: context.userId,
-    }));
-    if (rows.length === 0) return [];
-    const { data: inserted, error } = await s.from("requirements").insert(rows).select("*");
-    if (error) throw new Error(error.message);
-    return inserted ?? [];
+    const res = await fetchBackend(`/ai/generate-requirements`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+    // The backend inserts them and returns the array of created requirements
+    return res;
   });
 
 // ================= AI: convert requirement -> stories =================
@@ -458,30 +341,14 @@ export const aiRequirementToStories = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ requirement_id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const { data: req, error } = await s.from("requirements").select("*").eq("id", data.requirement_id).single();
-    if (error) throw new Error(error.message);
-    const result = await groqJson<{
-      stories: Array<{ as_role: string; i_want: string; so_that: string; priority: "critical"|"high"|"medium"|"low"; story_points: number; risk: string; }>;
-    }>([
-      { role: "system", content: "You are a senior agile coach. Convert the requirement into 2-5 detailed user stories. Return STRICT JSON {stories:[{as_role,i_want,so_that,priority,story_points,risk}]}." },
-      { role: "user", content: `Title: ${req.title}\n\nDescription: ${req.description}\n\nBusiness rule: ${req.business_rule ?? ""}` },
-    ], { temperature: 0.4 });
-
-    const start = await nextStoryCode(s, req.project_id);
-    const startNum = parseInt(start.replace(/\D/g, ""), 10);
-    const rows = (result.stories ?? []).map((st, idx) => ({
-      project_id: req.project_id,
-      requirement_id: req.id,
-      code: `US-${String(startNum + idx).padStart(3, "0")}`,
-      as_role: st.as_role, i_want: st.i_want, so_that: st.so_that,
-      priority: st.priority, story_points: st.story_points, risk: st.risk,
-      status: "draft" as const,
-    }));
-    if (rows.length === 0) return [];
-    const { data: ins, error: e2 } = await s.from("user_stories").insert(rows).select("*");
-    if (e2) throw new Error(e2.message);
-    return ins ?? [];
+    const res = await fetchBackend(`/ai/requirement-to-stories`, {
+      method: "POST",
+      body: JSON.stringify({
+        project_id: await projectFor(context, "requirements", data.requirement_id),
+        requirement_id: data.requirement_id,
+      }),
+    });
+    return res;
   });
 
 // ================= AI: generate acceptance criteria =================
@@ -489,69 +356,28 @@ export const aiAcceptanceCriteria = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
   .validator((i: unknown) => z.object({ requirement_id: uuid }).parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const { data: req, error } = await s.from("requirements").select("*").eq("id", data.requirement_id).single();
-    if (error) throw new Error(error.message);
-    const result = await groqJson<{ criteria: Array<{ given: string; when: string; then: string }> }>([
-      { role: "system", content: "You are a senior QA lead. Produce 3-5 Gherkin acceptance criteria for the requirement. Return STRICT JSON {criteria:[{given,when,then}]}." },
-      { role: "user", content: `Title: ${req.title}\n\nDescription: ${req.description}` },
-    ], { temperature: 0.3 });
-    const rows = (result.criteria ?? []).map((c) => ({
-      project_id: req.project_id, requirement_id: req.id,
-      given_text: c.given, when_text: c.when, then_text: c.then,
-    }));
-    if (rows.length === 0) return [];
-    const { data: ins, error: e2 } = await s.from("acceptance_criteria").insert(rows).select("*");
-    if (e2) throw new Error(e2.message);
-    return ins ?? [];
+    const res = await fetchBackend(`/ai/acceptance-criteria`, {
+      method: "POST",
+      body: JSON.stringify({
+        project_id: await projectFor(context, "requirements", data.requirement_id),
+        requirement_id: data.requirement_id,
+      }),
+    });
+    return res;
   });
 
 // ================= AI: full analysis =================
 export const aiFullAnalysis = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((i: unknown) => z.object({ project_id: uuid }).parse(i))
+  .validator((i: unknown) => z.object({ project_id: z.guid() }).parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const [{ data: reqs }, { data: nfrs }, { data: overview }] = await Promise.all([
-      s.from("requirements").select("code,title,description,priority,category,module").eq("project_id", data.project_id),
-      s.from("non_functional_requirements").select("category,metric,target_value").eq("project_id", data.project_id),
-      s.from("project_overview").select("*").eq("project_id", data.project_id).maybeSingle(),
-    ]);
-    const context_str = `PROJECT OVERVIEW:\n${JSON.stringify(overview ?? {}, null, 2)}\n\nREQUIREMENTS (${reqs?.length ?? 0}):\n${(reqs ?? []).map((r: any) => `- [${r.code}] (${r.priority}/${r.category}) ${r.title}: ${r.description ?? ""}`).join("\n")}\n\nNFRs:\n${(nfrs ?? []).map((n: any) => `- ${n.category}: ${n.metric} = ${n.target_value ?? ""}`).join("\n")}`;
-
-    const result = await groqJson<{
-      quality_score: number; completeness_score: number;
-      ambiguities: Array<{ code?: string; text: string; recommendation: string }>;
-      conflicts: Array<{ a: string; b: string; reason: string }>;
-      duplicates: Array<{ codes: string[]; reason: string }>;
-      missing_items: string[];
-      business_impact: { business_value: string; risk: string; development_cost: string; timeline: string; priority: string };
-      effort_estimation: { frontend: string; backend: string; database: string; devops: string; qa: string; documentation: string };
-      tech_suggestions: string[];
-      architecture_recommendation: string;
-      risks: Array<{ area: string; severity: string; description: string; mitigation: string }>;
-    }>([
-      { role: "system", content: "You are a senior AI Solution Consultant, Business Analyst and Software Architect. Analyze the requirements set and return STRICT JSON with keys: quality_score (0-100), completeness_score (0-100), ambiguities (array of {code,text,recommendation}), conflicts (array of {a,b,reason}), duplicates (array of {codes[],reason}), missing_items (array of strings — e.g. Audit Logs, Notifications, Reports), business_impact ({business_value,risk,development_cost,timeline,priority}), effort_estimation ({frontend,backend,database,devops,qa,documentation}), tech_suggestions (array), architecture_recommendation (one of: Monolith, Microservices, Serverless, Event Driven — with 1-line rationale), risks (array of {area,severity,description,mitigation})." },
-      { role: "user", content: context_str },
-    ], { temperature: 0.2, max_tokens: 5000 });
-
-    const { data: row, error } = await s.from("ai_analyses").insert({
-      project_id: data.project_id,
-      quality_score: result.quality_score,
-      completeness_score: result.completeness_score,
-      ambiguities: result.ambiguities,
-      conflicts: result.conflicts,
-      duplicates: result.duplicates,
-      missing_items: result.missing_items,
-      business_impact: result.business_impact,
-      effort_estimation: result.effort_estimation,
-      tech_suggestions: result.tech_suggestions,
-      architecture_recommendation: result.architecture_recommendation,
-      risks: result.risks,
-      raw: result,
-    }).select("*").single();
-    if (error) throw new Error(error.message);
-    return row;
+    const res = await fetchBackend(`/ai/full-analysis`, {
+      method: "POST",
+      body: JSON.stringify({
+        project_id: data.project_id,
+      }),
+    });
+    return res;
   });
 
 // ================= AI: improve/simplify/explain requirement =================
@@ -562,88 +388,19 @@ export const aiRefineRequirement = createServerFn({ method: "POST" })
     action: z.enum(["improve", "simplify", "rewrite", "explain", "estimate", "detect_missing"]),
   }).parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const { data: req, error } = await s.from("requirements").select("*").eq("id", data.requirement_id).single();
-    if (error) throw new Error(error.message);
-
-    const prompts: Record<string, string> = {
-      improve: "Rewrite this requirement to be clearer, more testable, and enterprise-grade. Return improved title and description only.",
-      simplify: "Simplify this requirement to plain business language. Return improved title and description only.",
-      rewrite: "Rewrite this requirement in formal IEEE-830 style. Return improved title and description only.",
-      explain: "Explain this requirement in 2-3 sentences for a non-technical stakeholder.",
-      estimate: "Estimate development effort (frontend/backend/qa) and complexity. Return a concise summary.",
-      detect_missing: "List missing information, edge cases, and validations for this requirement.",
-    };
-    const reply = await groqChat([
-      { role: "system", content: `You are a senior Business Analyst. ${prompts[data.action]}` },
-      { role: "user", content: `Title: ${req.title}\n\nDescription: ${req.description ?? ""}` },
-    ], { temperature: 0.3, max_tokens: 1500 });
-    return { text: reply };
+    return fetchBackend(`/ai/refine-requirement`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   });
 
 // ================= Export SRS / BRD =================
 export const exportRequirementsDoc = createServerFn({ method: "POST" })
   .middleware([requireLocalAuth])
-  .validator((i: unknown) => z.object({ project_id: uuid, kind: z.enum(["srs", "brd"]) }).parse(i))
+  .validator((i: unknown) => z.object({ project_id: z.guid(), kind: z.enum(["srs", "brd"]) }).parse(i))
   .handler(async ({ data, context }) => {
-    const s = context.db;
-    const [{ data: overview }, { data: reqs }, { data: nfrs }, { data: stories }, { data: ac }] = await Promise.all([
-      s.from("project_overview").select("*").eq("project_id", data.project_id).maybeSingle(),
-      s.from("requirements").select("*").eq("project_id", data.project_id).order("code"),
-      s.from("non_functional_requirements").select("*").eq("project_id", data.project_id).order("category"),
-      s.from("user_stories").select("*").eq("project_id", data.project_id).order("code"),
-      s.from("acceptance_criteria").select("*").eq("project_id", data.project_id),
-    ]);
-    const md = buildDocMd(data.kind, overview, reqs ?? [], nfrs ?? [], stories ?? [], ac ?? []);
-    const title = data.kind === "srs" ? "Software Requirements Specification" : "Business Requirements Document";
-    const { data: row, error } = await s.from("artifacts").insert({
-      project_id: data.project_id,
-      created_by: context.userId,
-      kind: data.kind,
-      title,
-      content_md: md,
-      metadata: { generated_from: "requirements_module" },
-    }).select("*").single();
-    if (error) throw new Error(error.message);
-    return row;
+    return fetchBackend(`/ai/export-doc`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   });
-
-function buildDocMd(kind: "srs" | "brd", overview: any, reqs: any[], nfrs: any[], stories: any[], ac: any[]): string {
-  const lines: string[] = [];
-  const title = kind === "srs" ? "Software Requirements Specification" : "Business Requirements Document";
-  lines.push(`# ${title}\n`);
-  if (overview) {
-    lines.push(`## Project Overview\n`);
-    lines.push(`- **Client:** ${overview.client_name ?? ""}`);
-    lines.push(`- **Domain:** ${overview.business_domain ?? ""}`);
-    lines.push(`- **Industry:** ${overview.industry ?? ""}`);
-    lines.push(`- **Timeline:** ${overview.timeline ?? ""}`);
-    lines.push(`- **Budget:** ${overview.budget ?? ""}\n`);
-    if (overview.ai_consultant_summary) lines.push(`### Executive Summary\n${overview.ai_consultant_summary}\n`);
-    if (overview.problem_statement) lines.push(`### Problem Statement\n${overview.problem_statement}\n`);
-    if (overview.expected_outcome) lines.push(`### Expected Outcome\n${overview.expected_outcome}\n`);
-  }
-  lines.push(`## Functional Requirements\n`);
-  for (const r of reqs.filter((x) => x.category !== "non_functional")) {
-    lines.push(`### ${r.code} — ${r.title}`);
-    lines.push(`- **Priority:** ${r.priority} | **Complexity:** ${r.complexity} | **Value:** ${r.business_value}`);
-    if (r.module) lines.push(`- **Module:** ${r.module}`);
-    if (r.description) lines.push(`\n${r.description}\n`);
-    if (r.business_rule) lines.push(`- **Business rule:** ${r.business_rule}`);
-    const criteria = ac.filter((c: any) => c.requirement_id === r.id);
-    if (criteria.length) {
-      lines.push(`\n**Acceptance criteria:**`);
-      for (const c of criteria) lines.push(`- Given ${c.given_text}, When ${c.when_text}, Then ${c.then_text}`);
-    }
-    lines.push("");
-  }
-  lines.push(`## Non-Functional Requirements\n`);
-  for (const n of nfrs) {
-    lines.push(`- **${n.category}** — ${n.metric}${n.target_value ? `: **${n.target_value}**` : ""}${n.description ? ` — ${n.description}` : ""}`);
-  }
-  lines.push(`\n## User Stories\n`);
-  for (const st of stories) {
-    lines.push(`- **${st.code}** — As a ${st.as_role}, I want ${st.i_want}${st.so_that ? `, so that ${st.so_that}` : ""}. _(${st.priority}, ${st.story_points ?? "?"} pts)_`);
-  }
-  return lines.join("\n");
-}
