@@ -1,12 +1,13 @@
-import { createFileRoute, Outlet, Link, useLocation, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useLocation, useNavigate, useRouterState, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/lib/db";
-import { ensureDemoProject } from "@/lib/demo.functions";
+import { logoutAccount, currentAccount } from '@/lib/auth.functions';
 import { ThemeToggle } from "@/components/theme-toggle";
-import { getSession, getRole, clearSession, canAccess, type Session } from "@/lib/roles";
+import { getSession, setSession, getRole, clearSession, canAccess, type Session } from "@/lib/roles";
 import { useCurrentProject } from "@/hooks/use-current-project";
+import { RecordsLoading } from "@/components/record-panel";
 import { ProjectSwitcher } from "@/components/project-switcher";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,8 +20,10 @@ import type { ComponentType } from "react";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const session = getSession();
+    const session = await currentAccount();
     if (!session) throw redirect({ to: "/login" });
+    setSession(session);
+    if(session.mfa_required && location.pathname!=="/account") throw redirect({to:"/account"});
     const role = getRole(session.roleId);
     if (!role) {
       clearSession();
@@ -29,19 +32,14 @@ export const Route = createFileRoute("/_authenticated")({
     if (!canAccess(role, location.pathname)) {
       throw redirect({ to: "/dashboard" });
     }
-    // Keep anon sign-in so server fns (requireLocalAuth) work.
-    let user = (await db.auth.getUser()).data.user;
-    if (!user) {
-      const anon = await db.auth.signInAnonymously();
-      if (anon.error || !anon.data.user) throw new Error(anon.error?.message ?? "Anon sign-in failed");
-      user = anon.data.user;
-    }
+    const user = (await db.auth.getUser()).data.user;
+    if (!user) throw redirect({ to: "/login" });
     return { user, session, role };
   },
   component: AppShell,
 });
 
-const NAV: { label: string; to: string; icon: ComponentType<{ className?: string }> }[] = [];
+const NAV: { label: string; to: string; icon: ComponentType<{ className?: string }> }[] = [{ label: "Account and security", to: "/account", icon: Users }];
 
 const MODULES: { label: string; to: string; icon: ComponentType<{ className?: string }> }[] = [
   { label: "Requirements", to: "/modules/requirements", icon: FileText },
@@ -61,17 +59,19 @@ const MODULES: { label: string; to: string; icon: ComponentType<{ className?: st
 function AppShell() {
   const loc = useLocation();
   const nav = useNavigate();
-  const seed = useServerFn(ensureDemoProject);
+  const logout = useServerFn(logoutAccount);
+
   const qc = useQueryClient();
   const [session, setLocalSession] = useState<Session | null>(null);
-  const { current: currentProject } = useCurrentProject();
+  const { current,projects } = useCurrentProject();
+  const renderedPath=useRouterState({select:state=>state.matches.at(-1)?.pathname});
+  const switchingOverview=loc.pathname.startsWith("/projects/") && renderedPath?.replace(/\/$/,"")!==loc.pathname.replace(/\/$/,"");
+  const currentProject=loc.pathname.startsWith("/projects/")?projects.find(p=>p.id===loc.pathname.split("/")[2]):current;
+  const fetching = useIsFetching({predicate:query=>!!currentProject && query.queryKey.includes(currentProject.id)});
 
   useEffect(() => {
     setLocalSession(getSession());
-    seed().then((r) => {
-      if (r?.created) qc.invalidateQueries();
-    }).catch(() => {});
-  }, [seed, qc]);
+  }, []);
 
   const role = session ? getRole(session.roleId) : null;
 
@@ -97,21 +97,26 @@ function AppShell() {
     loc.pathname.startsWith("/projects/") || loc.pathname.startsWith("/modules/");
   const showModules = inProjectContext && !!currentProject;
 
-  const handleLogout = () => {
-    clearSession();
-    nav({ to: "/login" });
+  const handleLogout = async () => {
+    try { await logout(); } finally {
+      clearSession();
+      qc.clear();
+      nav({ to: "/login" });
+    }
   };
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
         <div className="flex h-14 items-center gap-6 px-6">
-          <Link to="/dashboard" className="flex items-center gap-2">
-            <div className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="h-3.5 w-3.5" />
-            </div>
-            <span className="font-display text-base">Aristotle</span>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link to="/dashboard" className="flex items-center gap-2 shrink-0">
+              <div className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <Sparkles className="h-3.5 w-3.5" />
+              </div>
+              <span className="font-display text-base font-semibold">Aristotle</span>
+            </Link>
+          </div>
           <nav className="flex items-center gap-1 text-[13px]">
             {visibleNav.map((n) => (
               <Link
@@ -184,30 +189,10 @@ function AppShell() {
               </div>
             </nav>
           </aside>
-          <main className="flex min-w-0 flex-1 flex-col">
-            {currentProject && (
-              <div className="border-b bg-background/60 px-8 py-2.5">
-                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Link to="/dashboard" className="hover:text-foreground">Dashboard</Link>
-                  <ChevronRight className="h-3 w-3" />
-                  <Link
-                    to="/projects/$projectId"
-                    params={{ projectId: currentProject.id }}
-                    className="max-w-[200px] truncate hover:text-foreground"
-                    title={currentProject.name}
-                  >
-                    {currentProject.name}
-                  </Link>
-                  {activeModule && (
-                    <>
-                      <ChevronRight className="h-3 w-3" />
-                      <span className="text-foreground">{activeModule.label}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-            <Outlet />
+          <main key={currentProject.id} className="relative flex min-w-0 flex-1 flex-col motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+            <span className="sr-only" role="status" aria-live="polite">{switchingOverview||fetching?"Loading ":"Viewing "}{currentProject.name}</span>
+            {fetching>0&&<div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 bg-primary/60 motion-safe:animate-pulse"/>}
+            {switchingOverview ? <div className="p-5"><RecordsLoading label={"Loading "+currentProject.name}/></div> : <Outlet />}
           </main>
 
         </div>
@@ -223,17 +208,75 @@ function AppShell() {
 
 
 
-export function PageHeader({ title, description, action }: {
-  title: string; description?: string; action?: React.ReactNode;
+export type BreadcrumbItem = {
+  label: string;
+  to?: string;
+  params?: Record<string, string>;
+};
+
+export function PageHeader({
+  title,
+  description,
+  action,
+  breadcrumbs,
+}: {
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+  breadcrumbs?: BreadcrumbItem[];
 }) {
+  const loc = useLocation();
+  const { current } = useCurrentProject();
+
+  let crumbs: BreadcrumbItem[] = [];
+
+  if (breadcrumbs) {
+    crumbs = breadcrumbs;
+  } else if (loc.pathname === "/dashboard" || loc.pathname === "/") {
+    crumbs = [];
+  } else if (loc.pathname.startsWith("/projects/")) {
+    crumbs = [{ label: "Dashboard", to: "/dashboard" }];
+  } else if (loc.pathname.startsWith("/modules/")) {
+    crumbs = [{ label: "Dashboard", to: "/dashboard" }];
+    if (current) {
+      crumbs.push({
+        label: current.name,
+        to: "/projects/$projectId",
+        params: { projectId: current.id },
+      });
+    }
+  } else {
+    crumbs = [{ label: "Dashboard", to: "/dashboard" }];
+  }
+
   return (
-    <header className="border-b bg-background">
-      <div className="flex w-full items-start justify-between gap-4 px-8 py-6">
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl leading-tight">{title}</h1>
-          {description && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{description}</p>}
+    <header className="border-b bg-background/95 backdrop-blur">
+      <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+          {crumbs.map((crumb, idx) => (
+            <div key={idx} className="hidden min-w-0 items-center gap-2 sm:flex">
+              {crumb.to ? (
+                <Link
+                  to={crumb.to}
+                  params={crumb.params}
+                  className="text-muted-foreground hover:text-foreground transition-colors max-w-[260px] truncate"
+                  title={crumb.label}
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span className="text-muted-foreground max-w-[260px] truncate" title={crumb.label}>
+                  {crumb.label}
+                </span>
+              )}
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+            </div>
+          ))}
+          <h1 className="font-display font-semibold text-foreground text-sm sm:text-base leading-none truncate">
+            {title}
+          </h1>
         </div>
-        {action && <div className="shrink-0">{action}</div>}
+        {action && <div className="flex max-w-full flex-wrap items-center gap-2">{action}</div>}
       </div>
     </header>
   );

@@ -1,75 +1,131 @@
-import { createFileRoute, Link, useNavigate, useParams, redirect } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { loginAccount } from "@/lib/auth.functions";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getRole, setSession, type RoleId } from "@/lib/roles";
-import { Sparkles, ArrowLeft } from "lucide-react";
+import { getRole, setSession } from "@/lib/roles";
+import { LoginHeader } from "@/components/login-header";
 
 export const Route = createFileRoute("/login/$role")({
   beforeLoad: ({ params }) => {
     if (!getRole(params.role)) throw redirect({ to: "/login" });
   },
-  component: RoleLogin,
+  head: () => ({ meta: [{ title: "Sign in - Aristotle" }] }),
+  component: Login,
 });
 
-function RoleLogin() {
-  const { role: roleId } = useParams({ from: "/login/$role" });
-  const role = getRole(roleId)!;
+function Login() {
+  const { role } = Route.useParams();
+  return <LoginForm key={role} role={role} />;
+}
+
+function LoginForm({ role }: { role: string }) {
   const nav = useNavigate();
-  const [username, setUsername] = useState(role.username);
-  const [password, setPassword] = useState(role.password);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [verify, setVerify] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const submit = (e: React.FormEvent) => {
+  const authenticate = useServerFn(loginAccount);
+  const [pending, setPending] = useState(false);
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (username.trim() !== role.username || password !== role.password) {
-      setError("Invalid credentials for this role.");
-      return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await authenticate({
+        data: { role, email: username.trim(), password, mfa_code: mfaCode || undefined },
+      });
+      if ("verify" in result) {
+        if (verify) setError("Invalid or previously used verification code.");
+        setMfaCode("");
+        setVerify(true);
+        return;
+      }
+      setSession(result);
+      nav({ to: "/dashboard" });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Sign in failed");
+    } finally {
+      setPending(false);
     }
-    setSession({ roleId: role.id as RoleId, username: role.username });
-    nav({ to: "/dashboard" });
   };
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <span className="font-display text-xl">Aristotle</span>
-          </Link>
-          <Link to="/login" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-3.5 w-3.5" /> All roles
-          </Link>
-        </div>
-      </header>
+      <LoginHeader />
 
       <main className="mx-auto grid max-w-md px-6 py-16">
         <div className="overflow-hidden rounded-xl border bg-card">
-          <div className={`h-1 ${role.accent}`} />
+          <div className="h-1 bg-primary" />
           <div className="p-7">
-            <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {role.tagline}
-            </div>
-            <h1 className="mt-1 font-display text-2xl">Sign in as {role.title}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{role.description}</p>
-
+            <h1 className="font-display text-2xl">
+              {verify ? "Verify your sign-in" : "Sign in as " + getRole(role)!.title}
+            </h1>
             <form onSubmit={submit} className="mt-6 space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="u">Username</Label>
-                <Input id="u" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="p">Password</Label>
-                <Input id="p" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-              </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full">Continue to workspace</Button>
+              {!verify ? (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="u">Login ID</Label>
+                    <Input
+                      required
+                      type="email"
+                      id="u"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      autoComplete="username"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="p">Password</Label>
+                    <Input
+                      required
+                      id="p"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Label htmlFor="mfa">Authenticator or backup code</Label>
+                  <Input
+                    required
+                    autoFocus
+                    id="mfa"
+                    autoComplete="one-time-code"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value.trim())}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => {
+                      setVerify(false);
+                      setMfaCode("");
+                      setPassword("");
+                      setError(null);
+                    }}
+                  >
+                    Back to login
+                  </Button>
+                </>
+              )}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <Button type="submit" disabled={pending} className="w-full">
+                {verify ? "Verify" : "Continue to workspace"}
+              </Button>
               <p className="text-center text-[11px] text-muted-foreground">
-                Demo credentials prefilled — just click Continue.
+                Use the account created by your workspace administrator.
               </p>
             </form>
           </div>
