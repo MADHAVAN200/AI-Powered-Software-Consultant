@@ -22,7 +22,7 @@ function Quality() {
   const recompute = useServerFn(recomputeQualityScores);
   const qc = useQueryClient();
 
-  const { data } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => getFn({ data: { id: projectId! } }),
     enabled: !!projectId,
@@ -30,38 +30,45 @@ function Quality() {
 
   const m = useMutation({
     mutationFn: () => recompute({ data: { project_id: projectId! } }),
+    onError: (error) => toast.error(error.message),
     onSuccess: () => { toast.success("Scores recomputed"); qc.invalidateQueries({ queryKey: ["project", projectId] }); },
   });
 
-  const s = data?.scores ?? { requirements: 0, architecture: 0, documentation: 0, security: 0, ui: 0, database: 0, apis: 0, testing: 0, maintainability: 0 };
-  const overall = Math.round(DIMS.reduce((sum, k) => sum + (s[k] ?? 0), 0) / DIMS.length);
-  const chartData = DIMS.map((k) => ({ dim: k[0].toUpperCase() + k.slice(1), score: s[k] ?? 0 }));
+  const s = data?.scores;
+  const measured = DIMS.map(k => s?.[k]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const overall = measured.length ? Math.round(measured.reduce((sum, value) => sum + value, 0) / measured.length) : null;
+  const chartData = DIMS.filter(k => s?.[k] != null).map(k => ({ dim: k[0].toUpperCase() + k.slice(1), score: s?.[k] }));
 
   return (
     <>
       <PageHeader
         title="SDLC Quality Score"
-        description="One health score across nine dimensions — recomputed from every review and doc in the project."
         action={
           <Button size="sm" variant="outline" onClick={() => m.mutate()} disabled={!projectId || m.isPending}>
             <RefreshCw className="mr-2 h-4 w-4" /> Recompute
           </Button>
         }
       />
-      <div className="w-full flex-1 px-8 py-8">
+      <div className="w-full flex-1 px-4 py-6">
         {!projectId ? (
           <EmptyState icon={Gauge} title="Select a project" description="Pick a project to see its quality profile." />
+        ) : error ? (
+          <EmptyState icon={Gauge} title="Unable to load scores" description={error.message} />
+        ) : isPending ? (
+          <p>Loading scores...</p>
+        ) : !measured.length ? (
+          <EmptyState icon={Gauge} title="Not assessed" description="Generate reviews before computing quality scores. Missing evidence is not a zero score." />
         ) : (
           <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
             <div className="rounded-xl border bg-card p-6 text-center">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">Overall health</div>
+              <div className="text-xs uppercase tracking-wider text-muted-foreground">Average of assessed dimensions</div>
               <div className="mt-2 font-display text-6xl">{overall}</div>
               <div className="text-xs text-muted-foreground">/ 100</div>
               <div className="mt-6 space-y-1.5 text-left text-sm">
                 {DIMS.map((k) => (
                   <div key={k} className="flex items-center justify-between">
                     <span className="capitalize text-muted-foreground">{k}</span>
-                    <span className="font-mono">{s[k] ?? 0}</span>
+                    <span className="font-mono">{s?.[k] ?? "Not assessed"}</span>
                   </div>
                 ))}
               </div>
@@ -77,7 +84,7 @@ function Quality() {
                 </ResponsiveContainer>
               </div>
               <p className="mt-4 text-xs text-muted-foreground">
-                Scores are computed as the average of AI-generated scores across all artifacts of the relevant kind. Run more reviews to sharpen the signal.
+                Scores are computed as the average of AI-generated scores across all artifacts of the relevant kind. Missing dimensions are excluded, not counted as zero. These are AI assessments, not measured compliance.
               </p>
             </div>
           </div>
