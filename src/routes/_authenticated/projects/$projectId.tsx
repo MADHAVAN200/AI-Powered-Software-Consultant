@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
-import { getProject } from "@/lib/projects.functions";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RecordPanel, RecordContent, RecordsLoading } from "@/components/record-panel";
+import { getProject, getArtifact } from "@/lib/projects.functions";
 import { useCurrentProject } from "@/hooks/use-current-project";
 import { PageHeader } from "@/routes/_authenticated/route";
 import { FileText, ArrowRight, CheckCircle2, AlertTriangle, Layers, Target, BarChart3, Shield, Zap } from "lucide-react";
@@ -47,18 +48,18 @@ function KpiCard({
 }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border p-5 transition-all hover:shadow-md ${
-      accent ? "border-accent/30 bg-gradient-to-br from-accent/10 via-card to-card" : "bg-card"
+      accent ? "border-indigo-500/30 bg-gradient-to-br from-indigo-500/10 via-card to-card" : "border-border/80 bg-card"
     }`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
-          <p className={`mt-1.5 font-display text-3xl font-bold tracking-tight ${accent ? "text-accent" : "text-foreground"}`}>
+          <p className={`mt-1.5 font-display text-3xl font-bold tracking-tight ${accent ? "text-indigo-600 dark:text-indigo-400" : "text-foreground"}`}>
             {value}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {Icon && (
-          <div className={`shrink-0 rounded-xl p-2.5 ${accent ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+          <div className={`shrink-0 rounded-xl p-2.5 ${accent ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" : "bg-muted text-muted-foreground"}`}>
             <Icon className="h-4 w-4" />
           </div>
         )}
@@ -127,7 +128,16 @@ function ProjectDetail() {
   const { projectId } = Route.useParams();
   const fetch = useServerFn(getProject);
   const { setProjectId } = useCurrentProject();
-  const { data, isLoading } = useQuery({
+  const [selected,setSelected]=useState<Artifact|null>(null);
+  const opener=useRef<HTMLButtonElement|null>(null);
+  const loadArtifact=useServerFn(getArtifact);
+  const artifact=useQuery({
+    queryKey:["artifact",projectId,selected?.id],
+    enabled:!!selected,
+    queryFn:()=>loadArtifact({data:{id:selected!.id,project_id:projectId}}),
+    retry:false
+  });
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => fetch({ data: { id: projectId } }),
   });
@@ -136,18 +146,19 @@ function ProjectDetail() {
     if (projectId) setProjectId(projectId);
   }, [projectId, setProjectId]);
 
+  if(error)return <p role="alert" className="p-6">Could not load this project. <button className="underline" onClick={()=>refetch()}>Retry</button></p>
   if (isLoading || !data) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <div className="text-sm text-muted-foreground">Loading project…</div>
+        <div className="w-full p-5"><RecordsLoading label="Loading project"/></div>
       </div>
     );
   }
 
   const { project, scores, artifacts } = data;
   const s = scores ?? { requirements: 0, architecture: 0, documentation: 0, security: 0, ui: 0, database: 0, apis: 0, testing: 0, maintainability: 0 };
-  const vals = DIMS.map((k) => s[k]);
-  const overall = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  const vals: number[] = scores ? DIMS.map((k) => scores[k]).filter((v): v is number => typeof v === "number") : [];
+  const overall = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
 
   // Derived KPIs
   const scoredArtifacts = (artifacts as Artifact[]).filter((a: Artifact) => a.score != null);
@@ -170,7 +181,7 @@ function ProjectDetail() {
         }
       />
 
-      <div className="w-full flex-1 space-y-8 px-8 py-8">
+      <div className="w-full flex-1 space-y-8 px-4 py-6">
         {/* ── Primary KPIs ── */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Overall Health"    value={overall || "—"}          hint="Average of 9 dimensions"  icon={Target}     accent />
@@ -206,29 +217,34 @@ function ProjectDetail() {
           ) : (
             <div className="overflow-hidden rounded-2xl border bg-card">
               {(artifacts as Artifact[]).map((a: Artifact, i: number) => (
-                <div key={a.id} className="flex items-center justify-between border-b px-5 py-3 last:border-0 hover:bg-muted/30 transition-colors">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_PALETTE[i % CHART_PALETTE.length] }} />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                <button type="button" key={a.id} aria-haspopup="dialog" onClick={event=>{opener.current=event.currentTarget;setSelected(a)}} className="flex w-full cursor-pointer items-center justify-between border-b px-5 py-3 text-left last:border-0 hover:bg-muted/30 transition-colors">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_PALETTE[i % CHART_PALETTE.length] }} />
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2">
                         <span className="truncate text-sm font-medium">{a.title}</span>
                         <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono uppercase text-muted-foreground">{a.kind}</span>
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
                         Updated {formatDistanceToNow(new Date(a.updated_at), { addSuffix: true })}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-3">
                     <ScorePill score={a.score} />
                     <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />
-                  </div>
-                </div>
+                  </span>
+                </button>
               ))}
             </div>
           )}
         </div>
       </div>
+      <RecordPanel open={!!selected} title={selected?.title??"Artifact"} context={[project.name,selected?.kind?.toUpperCase()].filter(Boolean).join(" · ")} close={()=>setSelected(null)} returnFocus={opener.current}>
+       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        {artifact.isPending?<RecordsLoading label="Loading artifact"/>:artifact.error?<p role="alert">Could not load artifact. <button className="underline" onClick={()=>artifact.refetch()}>Retry</button></p>:<RecordContent text={artifact.data?.content_md||"No content saved."}/>}
+       </div>
+      </RecordPanel>
     </>
   );
 }
@@ -323,7 +339,7 @@ function ProjectAnalytics({ scores, artifacts }: { scores: Scores; artifacts: Ar
                 <BarChart data={kinds} layout="vertical" margin={{ top: 4, right: 8, bottom: 0, left: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
                   <XAxis type="number" tick={axisStyle} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <YAxis type="category" dataKey="kind" tick={{ ...axisStyle, fontSize: 10 }} width={72} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="kind" tick={{ ...axisStyle, fontSize: 10 }} width={100} axisLine={false} tickLine={false} />
                   <Tooltip content={<ChartTooltip />} />
                   <Bar dataKey="count" name="Count" radius={[0, 6, 6, 0]}>
                     {kinds.map((_, i) => <Cell key={i} fill={CHART_PALETTE[i % CHART_PALETTE.length]} />)}

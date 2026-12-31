@@ -53,24 +53,24 @@ function KpiCard({
 }) {
   return (
     <div className={`relative overflow-hidden rounded-2xl border p-5 transition-all hover:shadow-md ${
-      accent ? "border-accent/30 bg-gradient-to-br from-accent/10 via-card to-card" : "bg-card"
+      accent ? "border-indigo-500/30 bg-gradient-to-br from-indigo-500/10 via-card to-card" : "border-border/80 bg-card"
     }`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{label}</p>
-          <p className={`mt-1.5 font-display text-3xl font-bold tracking-tight ${accent ? "text-accent" : "text-foreground"}`}>
+          <p className={`mt-1.5 font-display text-3xl font-bold tracking-tight ${accent ? "text-indigo-600 dark:text-indigo-400" : "text-foreground"}`}>
             {value}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {Icon && (
-          <div className={`shrink-0 rounded-xl p-2.5 ${accent ? "bg-accent/15 text-accent" : "bg-muted text-muted-foreground"}`}>
+          <div className={`shrink-0 rounded-xl p-2.5 ${accent ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400" : "bg-muted text-muted-foreground"}`}>
             <Icon className="h-4 w-4" />
           </div>
         )}
       </div>
       {trend && (
-        <div className="mt-3 flex items-center gap-1 text-xs font-medium text-emerald-500">
+        <div className="mt-3 flex items-center gap-1 text-xs font-medium text-emerald-500 dark:text-emerald-400">
           <TrendingUp className="h-3 w-3" />{trend}
         </div>
       )}
@@ -135,18 +135,17 @@ function Dashboard() {
   const excellent   = healthBuckets.find((b: any) => b.label === "Excellent")?.count ?? 0;
   const excellentPct = total > 0 ? Math.round((excellent / total) * 100) : 0;
   const topDimEntry = Object.entries(dimAverages).sort(([, a], [, b]) => (b as number) - (a as number))[0];
-  const topDimLabel = topDimEntry ? (DIM_LABELS[topDimEntry[0]] ?? topDimEntry[0]) : "—";
+  const topDimLabel = topDimEntry && (topDimEntry[1] as number) > 0 ? (DIM_LABELS[topDimEntry[0]] ?? topDimEntry[0]) : "—";
   const topDimScore = topDimEntry ? Math.round(topDimEntry[1] as number) : 0;
 
   return (
     <>
       <PageHeader
-        title="Workspace"
-        description="Overview across every project you have access to. Open a project to work with its AI modules."
+        title="Dashboard"
         action={<NewProjectDialog />}
       />
 
-      <div className="w-full flex-1 space-y-8 px-8 py-8">
+      <div className="w-full flex-1 space-y-8 px-4 py-6">
         {/* ── Primary KPIs ── */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <KpiCard label="Active Projects"    value={totals.projectCount}         hint="All workspaces"           icon={FolderKanban} accent />
@@ -231,7 +230,7 @@ function Dashboard() {
                   <BarChart data={artifactsByKind} layout="vertical" margin={{ top: 4, right: 8, bottom: 0, left: 4 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" horizontal={false} />
                     <XAxis type="number" tick={axisStyle} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <YAxis type="category" dataKey="kind" tick={{ ...axisStyle, fontSize: 10 }} width={70} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="kind" tick={{ ...axisStyle, fontSize: 10 }} width={100} axisLine={false} tickLine={false} />
                     <Tooltip content={<ChartTooltip />} />
                     <Bar dataKey="count" name="Count" radius={[0, 6, 6, 0]}>
                       {artifactsByKind.map((_: any, i: number) => (
@@ -273,10 +272,10 @@ function Dashboard() {
                   key={p.id}
                   to="/projects/$projectId"
                   params={{ projectId: p.id }}
-                  className="group relative overflow-hidden rounded-2xl border bg-card p-5 transition-all hover:border-accent/30 hover:shadow-lg hover:shadow-accent/5"
+                  className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card p-5 transition-all hover:border-indigo-500/40 hover:shadow-lg hover:shadow-indigo-500/5"
                 >
                   {/* Accent left strip on hover */}
-                  <div className="absolute left-0 top-0 h-full w-1 rounded-l-2xl bg-gradient-to-b from-accent/60 to-accent/10 opacity-0 transition-opacity group-hover:opacity-100" />
+                  <div className="absolute left-0 top-0 h-full w-1 rounded-l-2xl bg-gradient-to-b from-indigo-500/80 to-indigo-500/10 opacity-0 transition-opacity group-hover:opacity-100" />
 
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -311,7 +310,7 @@ function Dashboard() {
 
                   <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Updated {formatDistanceToNow(new Date(p.updated_at), { addSuffix: true })}</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-accent opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="inline-flex items-center gap-1 font-semibold text-indigo-600 dark:text-indigo-400 opacity-0 transition-opacity group-hover:opacity-100">
                       Open <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>
@@ -325,9 +324,9 @@ function Dashboard() {
         {recent.length > 0 && (
           <div>
             <h2 className="mb-4 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Recent Activity</h2>
-            <div className="overflow-hidden rounded-2xl border bg-card">
+            <div className="overflow-hidden rounded-2xl border border-border/80 bg-card">
               {recent.map((a: any, i: number) => (
-                <div key={a.id} className="flex items-center justify-between border-b px-5 py-3 last:border-0 hover:bg-muted/30 transition-colors">
+                <div key={a.id} className="flex items-center justify-between border-b border-border/60 px-5 py-3 last:border-0 hover:bg-muted/40 transition-colors">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="h-2 w-2 shrink-0 rounded-full" style={{ background: CHART_PALETTE[i % CHART_PALETTE.length] }} />
                     <div className="min-w-0">
